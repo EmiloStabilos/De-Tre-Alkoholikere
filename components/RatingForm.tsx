@@ -1,8 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import ScoreSlider from "@/components/ScoreSlider";
 import { createClient } from "@/lib/supabase/client";
+import { abvBonus } from "@/lib/format";
 import type { Rating } from "@/lib/types";
 
 export default function RatingForm({
@@ -27,6 +28,31 @@ export default function RatingForm({
   );
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [bonus, setBonus] = useState(0);
+
+  // Beer house rule: pre-fill the ABV bonus when no extra points are set yet.
+  // Looked up here (not passed in) because a just-added drink may not be in
+  // the caller's state yet. Ratings that already have extra points — e.g. the
+  // historical, manually entered ones — are left untouched.
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      const { data } = await createClient()
+        .from("products")
+        .select("category_id, abv")
+        .eq("id", productId)
+        .maybeSingle();
+      if (cancelled || !data) return;
+      const b = abvBonus(data.category_id, data.abv);
+      setBonus(b);
+      if (b > 0 && existing?.extra_points == null) {
+        setExtra((cur) => (cur === "" ? String(b) : cur));
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [productId, existing?.extra_points]);
 
   const save = async () => {
     setSaving(true);
@@ -78,6 +104,11 @@ export default function RatingForm({
               placeholder="0"
               className="w-full rounded-lg border border-pine-700 bg-pine-900 px-3 py-2 text-sm outline-none focus:border-brand-400"
             />
+            {bonus > 0 && (
+              <p className="mt-1 text-[11px] text-gold-400">
+                +{String(bonus).replace(".", ",")} for {bonus >= 1 ? "10" : "8"}%+
+              </p>
+            )}
           </div>
         </div>
       </div>
