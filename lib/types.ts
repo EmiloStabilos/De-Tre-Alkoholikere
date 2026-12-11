@@ -39,6 +39,7 @@ export type Product = {
   abv: number | null;
   attributes: Record<string, string | number>;
   photo_url: string | null;
+  session_id: string | null;
   created_at: string;
 };
 

@@ -37,14 +37,17 @@ and, when relevant, by smoke-testing `npm run start` locally.
 | Table | Notes |
 |-------|-------|
 | `categories` | Slug PK (`beer`, `vermouth`, …). Drives the home grid. `attribute_schema` (JSONB) is an array of `{key,label,type,options?}` that **dynamically renders the per-category fields** in the add-drink form. |
-| `tasters` | Emil, Frederik, Søren (+ guests). |
+| `tasters` | Emil, Frederik, Søren, Ruben (+ guests). Adding a taster is just an insert; the UI reads the list. |
 | `sessions` | A tasting evening ("Aften"), belongs to a category. |
-| `products` | A drink: name, producer, abv (percent), category-specific `attributes` JSONB (e.g. `{style,color}`), `photo_url`. |
+| `products` | A drink: name, producer, abv (percent), category-specific `attributes` JSONB (e.g. `{style,color}`), `photo_url`, `session_id` (evening it was added in). |
 | `ratings` | One row per `(product_id, taster_id)` — enforced unique. Holds `score` (0–5), `extra_points`, and `taste_note`/`aroma_note`/`color_note`. Optionally linked to a `session_id`. |
 | `product_averages` (view) | Auto-computed `avg_score` / `avg_total` ("GNS"). `security_invoker = on`. |
 
-A product belongs to a session implicitly: it appears in a session once it has a
-rating with that `session_id`.
+A product belongs to the evening it was added in via `products.session_id`
+(set by `AddDrinkForm`), so it shows on the evening page before anyone rates it.
+The evening page also includes any product rated with that `session_id`, and
+shows every taster's rating of its products, wherever the rating was made.
+The evening page auto-refreshes every 15 s while visible.
 
 ## Auth & access model (important)
 

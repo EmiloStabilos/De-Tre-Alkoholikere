@@ -6,9 +6,12 @@ import type { Category } from "@/lib/types";
 
 export default function AddDrinkForm({
   category,
+  sessionId,
   onCreated,
 }: {
   category: Category;
+  /** The evening the drink is added in, so it shows there before anyone rates it. */
+  sessionId?: string | null;
   onCreated: (productId: string) => void;
 }) {
   const [name, setName] = useState("");
@@ -54,6 +57,7 @@ export default function AddDrinkForm({
       .from("products")
       .insert({
         category_id: category.id,
+        session_id: sessionId ?? null,
         name: name.trim(),
         producer: producer.trim() || null,
         abv: abv ? parseFloat(abv) : null,

@@ -32,19 +32,26 @@ export default function SessionDetail() {
 
   const load = useCallback(async () => {
     const supabase = createClient();
-    const [{ data: cat }, { data: sess }, { data: rts }] = await Promise.all([
-      supabase.from("categories").select("*").eq("id", categoryId).maybeSingle(),
-      supabase.from("sessions").select("*").eq("id", sessionId).maybeSingle(),
-      supabase.from("ratings").select("*").eq("session_id", sessionId),
-    ]);
+    const [{ data: cat }, { data: sess }, { data: rts }, { data: added }] =
+      await Promise.all([
+        supabase.from("categories").select("*").eq("id", categoryId).maybeSingle(),
+        supabase.from("sessions").select("*").eq("id", sessionId).maybeSingle(),
+        supabase.from("ratings").select("product_id").eq("session_id", sessionId),
+        supabase.from("products").select("id").eq("session_id", sessionId),
+      ]);
     setCategory(cat as Category);
     setSession(sess as Session);
 
-    // A drink belongs to this evening if anyone rated it here. Then show
-    // every taster's rating of that drink — including ones made from the
-    // drink's own page, which may not carry this evening's id.
+    // A drink belongs to this evening if it was added here (even before
+    // anyone rates it) or if anyone rated it here. Then show every taster's
+    // rating of that drink, wherever the rating was made.
     const ids = Array.from(
-      new Set(((rts as Rating[]) ?? []).map((r) => r.product_id)),
+      new Set([
+        ...((added as { id: string }[] | null) ?? []).map((p) => p.id),
+        ...((rts as { product_id: string }[] | null) ?? []).map(
+          (r) => r.product_id,
+        ),
+      ]),
     );
     if (ids.length) {
       const [{ data: prods }, { data: allRts }] = await Promise.all([
@@ -56,6 +63,7 @@ export default function SessionDetail() {
       setProducts(map);
       setRatings((allRts as Rating[]) ?? []);
     } else {
+      setProducts({});
       setRatings([]);
     }
     setLoading(false);
@@ -63,9 +71,24 @@ export default function SessionDetail() {
 
   useEffect(() => {
     load();
+    // Keep the evening live while people taste on their own phones: refresh
+    // every 15 s while the page is visible, and right away when it regains
+    // focus (e.g. switching back from the camera or another app).
+    const onVisible = () => {
+      if (document.visibilityState === "visible") load();
+    };
+    const timer = setInterval(() => {
+      if (document.visibilityState === "visible") load();
+    }, 15000);
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
   }, [load]);
 
-  // Distinct products in this session, ordered by group average (best first).
+  // Drinks in this evening, best group average first; not-yet-rated drinks
+  // go last, newest first, so a just-added drink is easy to find.
   const { productIds, avgByProduct, ratingByKey } = useMemo(() => {
     const byProduct = new Map<string, Rating[]>();
     const ratingByKey = new Map<string, Rating>();
@@ -75,12 +98,20 @@ export default function SessionDetail() {
       ratingByKey.set(`${r.product_id}:${r.taster_id}`, r);
     });
     const avgByProduct = new Map<string, number | null>();
-    byProduct.forEach((rs, pid) => avgByProduct.set(pid, avgRatingTotal(rs)));
-    const productIds = Array.from(byProduct.keys()).sort(
-      (a, b) => (avgByProduct.get(b) ?? 0) - (avgByProduct.get(a) ?? 0),
+    Object.keys(products).forEach((pid) =>
+      avgByProduct.set(pid, avgRatingTotal(byProduct.get(pid) ?? [])),
     );
+    const productIds = Object.keys(products).sort((a, b) => {
+      const av = avgByProduct.get(a) ?? null;
+      const bv = avgByProduct.get(b) ?? null;
+      if (av === null && bv === null)
+        return products[b].created_at.localeCompare(products[a].created_at);
+      if (av === null) return 1;
+      if (bv === null) return -1;
+      return bv - av;
+    });
     return { productIds, avgByProduct, ratingByKey };
-  }, [ratings]);
+  }, [ratings, products]);
 
   const ratingFor = (pid: string, tid: string) =>
     ratingByKey.get(`${pid}:${tid}`) ?? null;
@@ -193,6 +224,7 @@ export default function SessionDetail() {
         <Sheet title="Ny drik" onClose={() => setSheet(null)}>
           <AddDrinkForm
             category={category}
+            sessionId={sessionId}
             onCreated={(productId) => {
               load();
               if (current) {
