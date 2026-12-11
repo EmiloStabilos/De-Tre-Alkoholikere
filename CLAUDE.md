@@ -103,8 +103,9 @@ lib/
 
 - **Scoring** is a single 0–5 score in **0.5 steps**, plus free-text taste/aroma/
   colour notes and optional bonus points — this mirrors the original spreadsheet.
-  **Beer only:** strong beers get an automatic bonus (≥ 8% → +0.5, ≥ 10% → +1).
-  Enforced by the `ratings_beer_abv_bonus` trigger (migration 0005), which fills
+  **Beer only:** automatic ABV points (≥ 10% → +1, ≥ 8% → +0.5, < 3.5% → −0.5,
+  < 2% → −1). Enforced by the `ratings_beer_abv_bonus` trigger (migrations
+  0005/0006), which fills
   `extra_points` only when it is NULL — manual points (incl. historical ones) are
   never overwritten; 0 opts out. `RatingForm` mirrors it via `abvBonus` in
   `lib/format.ts` so the pre-filled value is visible before saving.

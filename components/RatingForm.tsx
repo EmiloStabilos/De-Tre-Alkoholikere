@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import ScoreSlider from "@/components/ScoreSlider";
 import { createClient } from "@/lib/supabase/client";
-import { abvBonus } from "@/lib/format";
+import { abvBonus, abvBonusLabel } from "@/lib/format";
 import type { Rating } from "@/lib/types";
 
 export default function RatingForm({
@@ -45,7 +45,7 @@ export default function RatingForm({
       if (cancelled || !data) return;
       const b = abvBonus(data.category_id, data.abv);
       setBonus(b);
-      if (b > 0 && existing?.extra_points == null) {
+      if (b !== 0 && existing?.extra_points == null) {
         setExtra((cur) => (cur === "" ? String(b) : cur));
       }
     })();
@@ -104,9 +104,11 @@ export default function RatingForm({
               placeholder="0"
               className="w-full rounded-lg border border-pine-700 bg-pine-900 px-3 py-2 text-sm outline-none focus:border-brand-400"
             />
-            {bonus > 0 && (
-              <p className="mt-1 text-[11px] text-gold-400">
-                +{String(bonus).replace(".", ",")} for {bonus >= 1 ? "10" : "8"}%+
+            {bonus !== 0 && (
+              <p
+                className={`mt-1 text-[11px] ${bonus > 0 ? "text-gold-400" : "text-red-400"}`}
+              >
+                {abvBonusLabel(bonus)}
               </p>
             )}
           </div>
