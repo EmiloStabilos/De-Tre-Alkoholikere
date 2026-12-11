@@ -103,9 +103,11 @@ lib/
 
 - **Scoring** is a single 0–5 score in **0.5 steps**, plus free-text taste/aroma/
   colour notes and optional bonus points — this mirrors the original spreadsheet.
-  **Beer only:** `RatingForm` pre-fills the bonus from ABV via `abvBonus` in
-  `lib/format.ts` (≥ 8% → +0.5, ≥ 10% → +1) when a rating has no extra points
-  yet; it never overwrites extra points already set (historical ones were manual).
+  **Beer only:** strong beers get an automatic bonus (≥ 8% → +0.5, ≥ 10% → +1).
+  Enforced by the `ratings_beer_abv_bonus` trigger (migration 0005), which fills
+  `extra_points` only when it is NULL — manual points (incl. historical ones) are
+  never overwritten; 0 opts out. `RatingForm` mirrors it via `abvBonus` in
+  `lib/format.ts` so the pre-filled value is visible before saving.
   Don't introduce separate sub-scores without asking.
 - Stars render as a gold `★` **CSS-clipped to the fill %** over a grey `★`
   (`ScoreSlider`'s `Stars`). Don't use half-star unicode glyphs — they render
