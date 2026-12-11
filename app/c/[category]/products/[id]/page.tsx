@@ -166,7 +166,13 @@ export default function ProductDetail() {
           <RatingForm
             productId={productId}
             tasterId={current.id}
-            sessionId={myRating?.session_id ?? null}
+            sessionId={
+              // Keep my rating's evening; for a new rating, join the evening
+              // the others rated this drink in, so it shows up there.
+              myRating?.session_id ??
+              ratings.find((r) => r.session_id)?.session_id ??
+              null
+            }
             existing={myRating}
             onSaved={() => {
               setOpen(false);

@@ -39,18 +39,24 @@ export default function SessionDetail() {
     ]);
     setCategory(cat as Category);
     setSession(sess as Session);
-    const rlist = (rts as Rating[]) ?? [];
-    setRatings(rlist);
 
-    const ids = Array.from(new Set(rlist.map((r) => r.product_id)));
+    // A drink belongs to this evening if anyone rated it here. Then show
+    // every taster's rating of that drink — including ones made from the
+    // drink's own page, which may not carry this evening's id.
+    const ids = Array.from(
+      new Set(((rts as Rating[]) ?? []).map((r) => r.product_id)),
+    );
     if (ids.length) {
-      const { data: prods } = await supabase
-        .from("products")
-        .select("*")
-        .in("id", ids);
+      const [{ data: prods }, { data: allRts }] = await Promise.all([
+        supabase.from("products").select("*").in("id", ids),
+        supabase.from("ratings").select("*").in("product_id", ids),
+      ]);
       const map: Record<string, Product> = {};
       (prods as Product[] | null)?.forEach((p) => (map[p.id] = p));
       setProducts(map);
+      setRatings((allRts as Rating[]) ?? []);
+    } else {
+      setRatings([]);
     }
     setLoading(false);
   }, [categoryId, sessionId]);

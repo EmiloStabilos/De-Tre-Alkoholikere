@@ -35,7 +35,10 @@ export default function RatingForm({
     const payload = {
       product_id: productId,
       taster_id: tasterId,
-      session_id: sessionId,
+      // Only send session_id when we know it: on upsert an omitted column
+      // keeps its stored value, so an edit without evening context never
+      // unlinks a rating from its evening.
+      ...(sessionId ? { session_id: sessionId } : {}),
       score,
       extra_points: extra ? parseFloat(extra) : null,
       taste_note: taste.trim() || null,
